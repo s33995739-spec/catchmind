@@ -88,7 +88,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;to
 <div id="join" class="join"><div class="jcard">
 <svg class="doodle" viewBox="0 0 400 150" aria-hidden="true"><path pathLength="1" d="M138 98c0-30 22-46 44-47l8-26 14 26c8-1 16-1 24 0l14-26 7 28c19 8 28 24 25 45-4 27-30 38-62 38s-74-10-74-38z"/><circle pathLength="1" cx="186" cy="92" r="5"/><circle pathLength="1" cx="232" cy="92" r="5"/><path pathLength="1" class="y" d="M200 106l9 7 9-7M160 108l-30-4M160 116l-28 6M258 108l30-4M258 116l28 6"/><path pathLength="1" class="b" d="M40 120c30-40 50 10 80-25M300 40c25 10 35-10 60 5"/></svg>
 <h1>캐치<span>마인드</span></h1>
-<p class="lead">한 명이 그리고 나머지가 맞히는 그림 퀴즈. 빈 방을 눌러 방을 열거나, 친구가 연 방에 들어가세요. 방마다 최대 4명.</p>
+<p class="lead">한 명이 그리고 나머지가 맞히는 그림 퀴즈. 빈 방을 눌러 방을 열거나, 친구가 연 방에 들어가세요. 방마다 최대 8명.</p>
 <label class="f">닉네임<input id="nm" maxlength="10" autocomplete="nickname" placeholder="친구들에게 보일 이름"></label>
 <div class="rhead"><h2>방 목록</h2><small id="rstat">연결 중…</small></div>
 <ul id="rooms" class="rooms"></ul>
@@ -116,7 +116,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;to
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const W=800,H=600,MAX=4,SLOTS=8,PREFIX='catchmind-nj7q-v1-room-';
+const W=800,H=600,MAX=8,SLOTS=8,PREFIX='catchmind-nj7q-v1-room-';
 const PO=Object.assign({debug:0},window.__PEER_OPTS||{});
 const WORDS=`사과 바나나 수박 포도 딸기 파인애플 복숭아 체리 레몬 당근 옥수수 감자 버섯 피자 햄버거 라면 김밥 떡볶이 아이스크림 케이크 도넛 팝콘 치킨 초밥 핫도그 샌드위치 달걀프라이 고양이 강아지 기린 코끼리 사자 호랑이 토끼 거북이 펭귄 문어 고래 상어 돌고래 원숭이 판다 캥거루 낙타 부엉이 오리 개구리 뱀 달팽이 나비 거미 꿀벌 공룡 악어 하마 얼룩말 앵무새 고슴도치 우산 안경 시계 가위 연필 책상 의자 침대 냉장고 선풍기 텔레비전 컴퓨터 휴대폰 카메라 헤드폰 기타 피아노 드럼 열쇠 전구 촛불 거울 칫솔 망치 사다리 풍선 선물 왕관 반지 모자 장갑 양말 운동화 넥타이 가방 자전거 비행기 기차 잠수함 헬리콥터 로켓 버스 소방차 오토바이 눈사람 무지개 화산 등대 피라미드 텐트 해바라기 선인장 구름 번개 태양 폭포 사막 유령 로봇 외계인 해적 마법사 인어 축구공 낚시 줄넘기 미끄럼틀 그네 크리스마스트리 산타 우주비행사 회전목마 롤러코스터 신호등 엘리베이터`.split(/\s+/);
 const INK=['#1b1d3a','#ff4d4d','#ff9f1c','#ffd23f','#22b862','#2f6bff','#8a4dff','#8b5a2b','#ffffff'];
@@ -151,22 +151,24 @@ function startLobby(){
 function gone(n){const st=probes.get(n);if(st&&st.conn!==hostConn){try{st.conn.close()}catch{}}probes.delete(n);checked.add(n);renderRooms()}
 function probe(n){
   if(!pp||!pp.open||mode)return;const old=probes.get(n);if(old&&(old.pending||old.conn.open))return;
-  const conn=pp.connect(PREFIX+n,{reliable:true,serialization:'json'}),st={conn,info:null,pending:true};probes.set(n,st);
-  conn.on('open',()=>{st.pending=false});
+  const conn=pp.connect(PREFIX+n,{reliable:true,serialization:'json'}),st={conn,info:null,pending:true,t:Date.now()};probes.set(n,st);
+  conn.on('open',()=>{st.pending=false;if(wantJoin===n&&!mode)joinRoom(n)});
   conn.on('data',m=>{if(!m||typeof m!=='object')return;
     if(m.t==='info'){st.info={host:txt(m.host,10),n:cl(m.n,0,9),ph:txt(m.ph,8)};checked.add(n);renderRooms();return}
     if(conn===hostConn)onMsg(m)});
   conn.on('close',()=>{if(probes.get(n)===st){probes.delete(n);if(st.info){checked.add(n);setTimeout(()=>probe(n),1500)}}if(conn===hostConn)bye(mode==='client'?'방장이 나가서 방이 닫혔어요':'방에 들어가지 못했어요');renderRooms()});
   conn.on('error',()=>{});
-  setTimeout(()=>{if(st.pending&&!st.info&&probes.get(n)===st){checked.add(n);renderRooms()}},2500);
-  setTimeout(()=>{if(st.pending&&!conn.open&&probes.get(n)===st)gone(n)},10000);
+  setTimeout(()=>{if(st.pending&&!conn.open&&probes.get(n)===st&&wantJoin!==n){try{conn.close()}catch{}probes.delete(n);renderRooms()}},30000);
 }
 function probeAll(){for(let n=1;n<=SLOTS;n++)probe(n)}
 setInterval(()=>{if(!mode)probeAll()},4000);
+setInterval(()=>{if(!mode)renderRooms()},1000);
+let wantJoin=0;
 function renderRooms(){
   if(mode)return;let h='';
   for(let n=1;n<=SLOTS;n++){const st=probes.get(n),i=st&&st.info;let cls='',stx,sub,act='',dis='';
     if(i){const full=i.n>=MAX;cls=full?'busy full':'busy';stx=full?'가득 찼어요':`${i.n} / ${MAX}명`;sub=`${i.host||'누군가'}님의 방 · ${i.ph==='lobby'?'대기 중':i.ph==='end'?'게임 끝':'게임 중'}`;act='join';if(full)dis='disabled'}
+    else if(st&&st.pending&&Date.now()-st.t>9000){cls='busy';stx='사용 중';sub=wantJoin===n?'들어가는 중…':'연결하는 중 · 눌러서 참가';act='join'}
     else if(checked.has(n)){stx='빈 방';sub='눌러서 방 열기';act='make'}
     else{stx='확인 중…';sub='잠시만요';dis='disabled'}
     h+=`<li><button class="${cls}" data-n="${n}" data-act="${act}" ${dis}><span class="no">${n}</span><span class="st">${stx}</span><span class="sub">${esc(sub)}</span></button></li>`}
@@ -179,15 +181,16 @@ $('#rooms').addEventListener('click',e=>{const b=e.target.closest('button[data-n
 
 /* ===== 참가 (손님) ===== */
 function joinRoom(n){
-  const st=probes.get(n);if(!st||!st.conn.open){msg('방에 연결하는 중이에요. 잠시 후 다시 눌러 주세요');probe(n);return}
-  msg('들어가는 중…');hostConn=st.conn;slot=n;
+  const st=probes.get(n);if(!st||!st.conn.open){wantJoin=n;msg('방장과 연결하는 중… 잠시만 기다려 주세요');probe(n);
+    setTimeout(()=>{if(wantJoin===n&&!mode){wantJoin=0;msg('방장과 연결되지 않았어요. 네트워크를 확인하고 다시 시도해 주세요');renderRooms()}},30000);return}
+  wantJoin=0;msg('들어가는 중…');hostConn=st.conn;slot=n;
   st.conn.send({t:'hello',n:myName()});
   setTimeout(()=>{if(!mode&&hostConn===st.conn){hostConn=null;msg('응답이 없어요. 다시 시도해 주세요')}},8000);
 }
 /* ===== 방 열기 (방장) ===== */
 let HS=null,conns=new Map(),watchers=new Set();
 function makeRoom(n){
-  msg('방을 여는 중…');
+  wantJoin=0;msg('방을 여는 중…');
   for(const st of probes.values())try{st.conn.close()}catch{}probes.clear();
   try{pp.destroy()}catch{}pp=null;
   const p=new Peer(PREFIX+n,PO);pp=p;
@@ -249,7 +252,7 @@ function hostHandle(from,m){const G=HS,now=Date.now(),p=G.P.get(from);if(!p)retu
 function endTurn(){const G=HS,sol=[];let dp=0;
   if(G.h){const list=[...G.P.values()].filter(p=>p.sv&&p.id!==G.dr).sort((a,b)=>a.at-b.at);
     list.forEach((p,i)=>{const left=Math.max(0,Math.min(1,(G.end-p.at)/(G.T*1000)));const pts=3+Math.round(left*7)+(i===0?2:0);p.sc+=pts;sol.push([p.id,pts])});
-    dp=Math.min(9,list.length*3);const d=G.P.get(G.dr);if(d)d.sc+=dp}
+    dp=list.length?Math.min(12,list.length*2+1):0;const d=G.P.get(G.dr);if(d)d.sc+=dp}
   G.ph='reveal';G.until=Date.now()+6000;G.last={dr:G.dr,dp,sol,skip:!G.h};
   pushState()}
 function nextTurn(){const G=HS;
@@ -286,7 +289,7 @@ function onMsg(m){
   case 'welcome':if(mode)return;mode='client';myId=String(m.you);
     for(const st of probes.values())if(st.conn!==hostConn)try{st.conn.close()}catch{}
     enterGame();for(const e of Array.isArray(m.log)?m.log:[])showLog(e);if(m.st)onMsg({t:'state',st:m.st});return;
-  case 'full':msg('방이 가득 찼어요 (4/4)');hostConn=null;return;
+  case 'full':msg(`방이 가득 찼어요 (${MAX}/${MAX})`);hostConn=null;return;
   case 'state':{const st=m.st;if(!st||typeof st!=='object')return;S=st;endAt=Date.now()+(+st.left||0);
     if(st.tid!==lastTid){lastTid=st.tid;strokes=[];dirty=true;myWord='';hintSent=false;revealSent=false;solvedText=''}
     ovK='';tick();return}
@@ -307,7 +310,7 @@ function enterGame(){$('#join').hidden=true;msg('');$('#chat').innerHTML='';stro
 function bye(why){
   if(mode==='host'){try{pp.destroy()}catch{}pp=null}
   else{try{hostConn&&hostConn.close()}catch{}}
-  mode=null;hostConn=null;S=null;HS=null;conns=new Map();watchers=new Set();strokes=[];dirty=true;practice=false;
+  mode=null;hostConn=null;wantJoin=0;S=null;HS=null;conns=new Map();watchers=new Set();strokes=[];dirty=true;practice=false;
   for(const st of probes.values())try{st.conn.close()}catch{}probes.clear();checked.clear();htmlC={};
   $('#ov').hidden=true;$('#join').hidden=false;msg(why||'');renderRooms();
   if(!pp)startLobby();else setTimeout(probeAll,300);
@@ -373,7 +376,7 @@ function tick(){
     if(turnish&&p.id!==G.dr&&p.sv)tags.push('<i class="tg ok">정답</i>');
     if(p.id==='host')tags.push('<i class="tg">방장</i>');
     return`<li style="--pc:${PC[cl(p.c,0,7)]}"><span class="av">${esc([...String(p.n)][0]||'?')}</span><span><span class="nm">${esc(p.n)}${p.id===myId?' <small>(나)</small>':''}</span><span class="tags">${tags.join('')}</span></span><b>${inGame?(p.sc|0):''}</b></li>`}).join('');
-  for(let i=G.players.length;i<MAX;i++)h+='<li class="empty">빈 자리</li>';
+  if(G.players.length<MAX)h+=`<li class="empty">빈 자리 ${MAX-G.players.length}개</li>`;
   if(htmlC.pl!==h){htmlC.pl=h;$('#players').innerHTML=h}
   $('#rcode').textContent=`${G.slot}번 방 · ${G.players.length}/${MAX}`;
   let word='',rd='';const sec=Math.max(0,Math.ceil((endAt-now)/1000));let showT=false;
