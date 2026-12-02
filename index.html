@@ -145,7 +145,7 @@ let T=null,lobby=null,aInfo=null,lobbyAt=0,groom=null,aG=null,hostPid=null,mode=
 let S=null,endAt=0,strokes=[],dirty=true,lastTid=-1;
 let myWord='',hintSent=false,revealSent=false,solvedText='',choiceC={tid:-1,list:[]};
 let tool={c:0,w:1},sid=0,ovK='',htmlC={},wantJoin=0,joinTimer=0;
-const cfg=()=>({appId:APP,identity:'none'});
+const cfg=(sub)=>({appId:sub?APP+'-'+sub:APP+'-lobby',identity:'none'});
 
 /* ===== 방 목록: 방장이 몇 초마다 로비에 "여기 있어요"를 알림 ===== */
 const infos=new Map();
@@ -188,7 +188,7 @@ function leaveG(){const g=groom;groom=null;aG=null;hostPid=null;if(g)g.leave().c
 function joinRoomN(n){const i=infos.get(n);if(!i||!T){msg('방 정보를 아직 못 받았어요. 잠시 후 다시 눌러 주세요');return}
   if(i.n>=MAX){msg(`방이 가득 찼어요 (${MAX}/${MAX})`);return}
   leaveG();wantJoin=n;slot=n;msg('방장과 연결하는 중…');renderRooms();
-  groom=T.joinRoom(cfg(),i.rn);aG=groom.makeAction('g');const me=aG;
+  groom=T.joinRoom(cfg(i.rn),i.rn);aG=groom.makeAction('g');const me=aG;
   aG.onMessage((d,{peerId})=>{if(aG!==me||!d||typeof d!=='object')return;
     if(d.t==='welcome'&&!hostPid&&!mode)hostPid=peerId;
     if(d.t==='full'&&!mode){leaveG();wantJoin=0;msg(`방이 가득 찼어요 (${MAX}/${MAX})`);renderRooms();return}
@@ -203,7 +203,7 @@ function makeRoom(n,L){
   if(!lobby||!T){msg('아직 연결 중이에요. 잠시만 기다려 주세요');return}
   if(infos.has(n)){msg(`방금 누가 ${n}번 방을 열었어요. 다른 방을 골라 주세요`);renderRooms();return}
   leaveG();wantJoin=0;slot=n;created=Date.now();rn=`g-${n}-${(Math.random().toString(36).slice(2)+'xxxxxxxx').slice(0,10)}`;
-  groom=T.joinRoom(cfg(),rn);aG=groom.makeAction('g');
+  groom=T.joinRoom(cfg(rn),rn);aG=groom.makeAction('g');
   aG.onMessage((d,{peerId})=>{if(mode==='host')hostIn(peerId,d)});
   groom.onPeerLeave(({peerId})=>{if(mode==='host'&&HS.P.has(peerId))drop(peerId)});
   mode='host';myId='host';
