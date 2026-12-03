@@ -70,6 +70,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;to
 .msg.mine{align-self:flex-end;background:var(--soft);padding:4px 10px;border-radius:12px 12px 2px 12px;max-width:85%}.msg.mine b{display:none}
 .sys{color:var(--mut);font-size:14px;text-align:center}.sys.ok{color:var(--ok);font-weight:700}.sys.warn{color:var(--hot)}
 .gf{display:flex;gap:8px;padding:10px;border-top:2px solid var(--line)}.gf button{background:var(--acc);color:#15173a;flex:none}
+#gi:disabled{background:var(--soft);cursor:not-allowed}
 .join{position:fixed;inset:0;overflow:auto;background:var(--bg);display:grid;place-items:center;padding:20px;z-index:10}
 .join[hidden]{display:none}
 .jcard{background:var(--pan);border-radius:22px;padding:22px clamp(18px,4vw,30px) 24px;width:min(100%,560px);box-shadow:0 30px 60px -25px rgba(0,0,30,.8)}
@@ -266,9 +267,9 @@ function hostHandle(from,m){const G=HS,now=Date.now(),p=G.P.get(from);if(!p)retu
   switch(m.t){
   case 'chat':{const t=txt(m.text,40);if(!t)return;
     if(LM&&G.word&&['deal','ldraw','vote','lguess'].includes(G.ph)&&from!==G.liar&&norm(t).includes(norm(G.word))){sendTo(from,{t:'sys',text:'제시어는 채팅에 쓸 수 없어요',k:'warn'});return}
-    if(!LM&&live&&fnv(G.salt+norm(t))===G.h){if(isDr)return;
-      if(!p.sv){p.sv=true;p.at=now;sendTo(from,{t:'solved',text:t});sysAll(`${p.n}님 정답!`,'ok');
-        const gs=[...G.P.values()].filter(q=>q.id!==G.dr);if(gs.every(q=>q.sv))endTurn();else pushState()}
+    if(!LM&&G.ph==='turn'&&isDr){sendTo(from,{t:'sys',text:'출제자는 채팅할 수 없어요',k:'warn'});return}
+    if(!LM&&live&&fnv(G.salt+norm(t))===G.h){
+      if(!p.sv){p.sv=true;p.at=now;sendTo(from,{t:'solved',text:t});sysAll(`${p.n}님 정답!`,'ok');endTurn()}
       else sendTo(from,{t:'sys',text:'이미 맞혔어요. 정답은 비밀로!',k:'warn'});return}
     const e={t:'chat',id:from,n:p.n,c:p.c,text:t};G.log.push(e);G.log=G.log.slice(-40);rel(e);return}
   case 'pick':if(!LM&&isDr&&G.ph==='turn'&&!G.h&&typeof m.h==='string'){G.h=m.h.slice(0,16);G.salt=txt(m.salt,12);G.len=cl(m.len,1,20);G.lv=G.M==='custom'?'':G.L;
@@ -323,7 +324,7 @@ function score(){const G=HS,sol=[];let dp=0;
     dp=list.length?Math.min(12,list.length*2+1):0;const d=G.P.get(G.dr);if(d)d.sc+=dp}
   return{sol,dp}}
 function endTurn(){const G=HS,{sol,dp}=score();
-  G.ph='reveal';G.until=Date.now()+6000;G.last={dr:G.dr,dp,sol,skip:!G.h};
+  G.ph='reveal';G.until=Date.now()+3000;G.last={dr:G.dr,dp,sol,skip:!G.h};
   pushState()}
 function nextTurn(){const G=HS;
   for(const id of G.P.keys())if(!G.ord.includes(id))G.ord.push(id);
@@ -446,7 +447,7 @@ function pick(w,lv){if(!S||S.ph!=='turn'||S.dr!==myId||S.drawing||myWord)return;
 
 /* ===== 채팅 보내기 ===== */
 $('#gf').addEventListener('submit',e=>{e.preventDefault();const inp=$('#gi'),t=txt(inp.value,40);if(!t||!mode)return;inp.value='';
-  if(S&&S.ph==='turn'&&S.dr===myId&&myWord&&norm(t).includes(norm(myWord))){addLine({sys:true,text:'제시어는 채팅에 쓸 수 없어요',k:'warn'});return}
+  if(S&&S.M!=='liar'&&S.ph==='turn'&&S.dr===myId){addLine({sys:true,text:'출제자는 채팅할 수 없어요',k:'warn'});return}
   send({t:'chat',text:t})});
 
 /* ===== 화면 갱신 ===== */
@@ -489,7 +490,8 @@ function tick(){
   const passOn=!LM&&G.ph==='turn'&&G.dr===myId,doneOn=liarTurn();
   $('#pass').hidden=!(passOn||doneOn);$('#pass').textContent=doneOn?'다 그렸어요':'패스';
   const rOn=!LM&&amDrawer();$('#react').hidden=!rOn;document.body.classList.toggle('drawing',rOn);
-  $('#gi').placeholder=LM&&inGame&&G.ph!=='end'?'채팅 (제시어는 금지)':G.ph==='turn'&&G.drawing?(G.dr===myId?'채팅 (제시어는 금지)':solvedText?'채팅 (정답은 비밀!)':'정답 또는 메시지 입력'):'메시지 입력';
+  const noChat=!LM&&G.ph==='turn'&&G.dr===myId;$('#gi').disabled=noChat;$('#gf button').disabled=noChat;
+  $('#gi').placeholder=noChat?'출제자는 채팅할 수 없어요':LM&&inGame&&G.ph!=='end'?'채팅 (제시어는 금지)':G.ph==='turn'&&G.drawing?(G.dr===myId?'채팅 (제시어는 금지)':solvedText?'채팅 (정답은 비밀!)':'정답 또는 메시지 입력'):'메시지 입력';
   $('#tsub').textContent=LM?'토론하고 의심해 보세요':'정답도 여기에 입력해요';
   overlay();
   if(G.ph==='lobby'){const n=G.players.length,el=$('#lbn');if(el)el.textContent=n;const c=$('#cwn');if(c)c.textContent=G.cwn|0;
