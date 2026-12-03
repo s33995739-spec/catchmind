@@ -255,7 +255,7 @@ function makeRoom(n,L,M,words){M=ML[M]?M:'normal';
   aG.onMessage((d,{peerId})=>{if(mode==='host')hostIn(peerId,d)});
   groom.onPeerLeave(({peerId})=>{if(mode==='host'&&HS.P.has(peerId))drop(peerId)});
   mode='host';myId='host';
-  HS={M,CW:M==='custom'?parseWords(words):[],used:new Set(),usedL:new Set(),offered:[],cur:'',inr:[],votes:{},liar:'',ln:'',res:null,lap:0,laps:0,oi:0,order:[],ph:'lobby',R:5,T:80,L:LV[L]?L:'normal',lv:LV[L]?L:'normal',rd:0,ix:-1,tid:0,dr:'',ord:[],P:new Map(),h:'',salt:'',len:0,hint:'',word:'',end:0,until:0,last:null,strokes:[],log:[]};
+  HS={M,CW:M==='custom'?parseWords(words):[],used:new Set(),usedN:new Set(),usedL:new Set(),offered:[],cur:'',inr:[],votes:{},liar:'',ln:'',res:null,lap:0,laps:0,oi:0,order:[],ph:'lobby',R:5,T:80,L:LV[L]?L:'normal',lv:LV[L]?L:'normal',rd:0,ix:-1,tid:0,dr:'',ord:[],P:new Map(),h:'',salt:'',len:0,hint:'',word:'',end:0,until:0,last:null,strokes:[],log:[]};
   HS.P.set('host',{id:'host',n:myName(),c:0,sc:0,sv:false,at:0});
   enterGame();sysAll(`${n}번 방을 열었어요 (${ML[M]}${M!=='custom'?' · '+LV[HS.L]:` · 단어 ${HS.CW.length}개`}). 친구들이 방 목록에서 들어올 수 있어요.`);pushState();
 }
@@ -293,7 +293,7 @@ function hostHandle(from,m){const G=HS,now=Date.now(),p=G.P.get(from);if(!p)retu
       else sendTo(from,{t:'sys',text:'이미 맞혔어요. 정답은 비밀로!',k:'warn'});return}
     const e={t:'chat',id:from,n:p.n,c:p.c,text:t};G.log.push(e);G.log=G.log.slice(-40);rel(e);return}
   case 'pick':if(!LM&&isDr&&G.ph==='turn'&&!G.h&&typeof m.h==='string'){G.h=m.h.slice(0,16);G.salt=txt(m.salt,12);G.len=cl(m.len,1,20);G.lv=G.M==='custom'?'':G.L;
-    if(G.M==='custom')for(const w of G.offered)if(fnv(G.salt+norm(w))===G.h)G.used.add(w);
+    for(const w of G.offered)if(fnv(G.salt+norm(w))===G.h)(G.M==='custom'?G.used:G.usedN).add(w);
     G.end=now+G.T*1000;G.strokes=[];pushState()}return;
   case 'pass':if(!LM&&isDr&&G.ph==='turn'){const w=txt(m.w,20),ok=G.h&&fnv(G.salt+norm(w))===G.h;const {sol}=score();
     sysAll(`${p.n}님이 패스했어요${ok?` (정답: ${w})`:''}${sol.length?` · 이미 맞힌 ${sol.length}명은 점수를 받아요`:''}`,'warn');nextTurn()}return;
@@ -337,7 +337,11 @@ function liarResult(win,how,acc){const G=HS,pts=[];
     else for(const id of G.inr){if(id===G.liar)continue;const q=G.P.get(id);if(!q)continue;const v=2+(G.votes[id]===G.liar?1:0);q.sc+=v;pts.push([id,v])}}
   G.res={win,how,acc:acc||'',ln:G.ln,word:G.word,pts};G.ph='lres';G.cur='';G.until=Date.now()+9000;
   sysAll(win==='liar'?`라이어 ${G.ln}님 승리! 제시어는 「${G.word}」`:`시민 승리! 라이어는 ${G.ln}님, 제시어는 「${G.word}」`,win==='liar'?'warn':'ok');pushState()}
-function pickCW(){const G=HS;let un=G.CW.filter(w=>!G.used.has(w));if(un.length<3){G.used.clear();un=G.CW.slice()}return shuffle(un).slice(0,3)}
+function pickCW(){const G=HS;return shuffle(G.CW.filter(w=>!G.used.has(w))).slice(0,3)}
+function pickN(){const G=HS,all=WORDS[G.L];let pool=all.filter(w=>!G.usedN.has(w)&&!G.offered.includes(w));
+  if(pool.length<3)pool=all.filter(w=>!G.usedN.has(w));
+  if(pool.length<3){G.usedN.clear();pool=all.slice();sysAll('단어를 한 바퀴 다 써서 처음부터 다시 섞었어요')}
+  return shuffle(pool.slice()).slice(0,3)}
 function score(){const G=HS,sol=[];let dp=0;
   if(G.h){const list=[...G.P.values()].filter(p=>p.sv&&p.id!==G.dr).sort((a,b)=>a.at-b.at);
     list.forEach((p,i)=>{const left=Math.max(0,Math.min(1,(G.end-p.at)/(G.T*1000)));const pts=3+Math.round(left*7)+(i===0?2:0);p.sc+=pts;sol.push([p.id,pts])});
@@ -353,7 +357,9 @@ function nextTurn(){const G=HS;
   if(rd>=G.R||G.P.size<2){G.ph='end';pushState();sysAll('게임이 끝났어요!');return}
   Object.assign(G,{ix,rd,tid:G.tid+1,dr:G.ord[ix],ph:'turn',until:Date.now()+15000,h:'',salt:'',len:0,hint:'',word:'',strokes:[]});
   for(const p of G.P.values()){p.sv=false;p.at=0}
-  if(G.M==='custom'){G.offered=pickCW();sendTo(G.dr,{t:'choices',tid:G.tid,list:G.offered})}
+  G.offered=G.M==='custom'?pickCW():pickN();
+  if(!G.offered.length){G.ph='end';pushState();sysAll('준비한 단어를 다 썼어요. 게임 끝!');return}
+  sendTo(G.dr,{t:'choices',tid:G.tid,list:G.offered});
   sysAll(`${G.P.get(G.dr).n}님이 그릴 차례예요`);pushState()}
 function drop(id){const G=HS,p=G.P.get(id);if(!p)return;G.P.delete(id);sysAll(`${p.n}님이 나갔어요`);
   if(G.M==='liar'&&['deal','ldraw','vote','lguess'].includes(G.ph)){
@@ -458,7 +464,7 @@ $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!/INPUT|SELECT/.test(document.activeElement.tagName)){e.preventDefault();undo()}});
 
 /* ===== 출제자 ===== */
-function choices(tid){if(S&&S.M==='custom')return choiceC.key===tid+'c'?choiceC.list:[];const L=S&&WORDS[S.L]?S.L:'normal',key=tid+L;
+function choices(tid){if(S&&S.M!=='liar')return choiceC.key===tid+'c'?choiceC.list:[];const L=S&&WORDS[S.L]?S.L:'normal',key=tid+L;
   if(choiceC.key!==key){const a=[...WORDS[L]],l=[];while(l.length<3)l.push({w:a.splice(Math.random()*a.length|0,1)[0],lv:L});choiceC={key,list:l}}
   return choiceC.list}
 function pick(w,lv){if(!S||S.ph!=='turn'||S.dr!==myId||S.drawing||myWord)return;
