@@ -48,7 +48,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;to
 .card p{margin:4px 0;color:var(--mut)}
 .set{display:grid;grid-template-columns:minmax(0,220px);justify-content:center;gap:10px;margin:12px 0;text-align:left;font-size:14px;color:var(--mut)}
 .picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 6px}
-.picks button{background:var(--acc);color:#15173a;font-size:21px;min-height:64px}
+.picks button{background:var(--acc);color:#15173a;font-size:21px;min-height:64px;line-height:1.25;padding:8px}
 .mk{position:fixed;inset:0;background:rgba(5,10,40,.55);display:grid;place-items:center;padding:20px;z-index:20}.mk[hidden]{display:none}
 .mk .card h2{margin-bottom:4px}.lvs{display:grid;gap:10px;margin:16px 0 10px}
 .lvs button{min-height:64px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px;text-align:left;font-size:22px;background:var(--soft)}
@@ -91,6 +91,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;to
 .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--soft);padding:5px;border-radius:14px;margin:10px 0 4px}
 .modes button{min-height:42px;background:transparent;font-size:16px;padding:0 6px}.modes button.on{background:var(--pan);box-shadow:0 2px 8px rgba(0,0,40,.15)}
 .mkd{font-size:14px;color:var(--mut);margin:8px 0}
+.cats{display:flex;flex-wrap:wrap;gap:6px}.cats button{min-height:38px;font-size:15px;padding:0 12px;border:2px solid var(--line);background:var(--pan)}.cats button.on{background:var(--acc);border-color:var(--acc);color:#15173a}
+.lvseg{grid-template-columns:repeat(4,minmax(0,1fr))}
+.mk .card{max-height:calc(100dvh - 40px);overflow:auto}
 #cw{width:100%;min-height:110px;font:16px "Gowun Dodum",sans-serif;border:2px solid var(--line);border-radius:12px;padding:10px;background:var(--pan);color:var(--ink);resize:vertical;margin-bottom:6px}
 #mkC .go{width:100%;margin-bottom:10px}
 .react{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px auto 0;max-width:820px}.react[hidden]{display:none}
@@ -123,7 +126,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;to
 <div id="mk" class="mk" hidden><div class="card" role="dialog" aria-labelledby="mkT"><h2 id="mkT">방 만들기</h2>
 <div class="modes"><button data-m="normal" class="on">일반</button><button data-m="liar">라이어</button><button data-m="custom">커스텀 단어장</button></div>
 <p id="mkD" class="mkd"></p>
-<div class="lvs" id="mkL"><button class="easy" data-l="easy">쉬움<i>사과, 고양이, 우산처럼 바로 그릴 수 있는 단어</i></button><button class="normal" data-l="normal">중간<i>캥거루, 잠수함, 등대처럼 조금 생각해야 하는 단어</i></button><button class="hard" data-l="hard">어려움<i>딸꾹질, 월요병, 시간여행처럼 표현력이 필요한 단어</i></button></div>
+<div id="mkL"><p class="mkd" style="margin-bottom:4px">단어 카테고리 <small>(여러 개 고를 수 있어요)</small></p><div class="cats" id="mkCat"></div>
+<p class="mkd" style="margin-bottom:4px">난이도</p><div class="modes lvseg"><button data-d="easy">쉬움</button><button data-d="normal" class="on">중간</button><button data-d="hard">어려움</button><button data-d="all">섞기</button></div>
+<p class="mkd" id="mkN"></p><button class="go" id="mkGo" data-l="go" style="width:100%;margin-bottom:10px">방 만들기</button></div>
 <div id="mkC" hidden><textarea id="cw" placeholder="쉼표나 줄바꿈으로 구분해서 적어 주세요. 예) 민지 코골이, 우리집 고양이, 학교 매점"></textarea><button class="go" data-l="custom">방 만들기</button></div>
 <button data-l="">취소</button></div></div>
 <header class="top">
@@ -151,16 +156,30 @@ canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;to
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const W=800,H=600,MAX=8,SLOTS=8;
-const WORDS={easy:`사과 바나나 수박 포도 딸기 당근 버섯 피자 햄버거 도넛 아이스크림 케이크 달걀 사탕 고양이 강아지 토끼 물고기 거북이 펭귄 기린 코끼리 뱀 나비 돼지 오리 꽃 나무 해 달 별 구름 무지개 눈사람 집 자동차 버스 기차 비행기 배 자전거 우산 안경 시계 가위 연필 책 의자 침대 컵 숟가락 칫솔 풍선 공 모자 양말 장갑 신발 가방 열쇠 하트 전구 촛불 텔레비전 휴대폰 창문 산 바다 시소 방귀 똥 코딱지 대머리 콧물 엉덩이 배꼽 뽀뽀 콧수염 트림 혓바닥 팬티`.split(' '),normal:`파인애플 옥수수 떡볶이 김밥 라면 초밥 핫도그 팝콘 샌드위치 치킨 사자 호랑이 문어 고래 상어 돌고래 원숭이 판다 캥거루 낙타 부엉이 개구리 달팽이 거미 꿀벌 공룡 악어 하마 얼룩말 앵무새 고슴도치 냉장고 선풍기 컴퓨터 카메라 헤드폰 기타 피아노 드럼 거울 망치 사다리 선물 왕관 반지 운동화 넥타이 잠수함 헬리콥터 로켓 소방차 오토바이 화산 등대 피라미드 텐트 해바라기 선인장 번개 폭포 사막 유령 로봇 외계인 해적 마법사 인어 축구공 낚시 줄넘기 미끄럼틀 그네 신호등 엘리베이터 우주비행사 산타 회전목마 롤러코스터 크리스마스트리 눈썰매 똥침 뱃살 발냄새 코골이 잠꼬대 치맥 흰머리 고양이세수 대머리독수리 뽀글머리 엉덩이춤 방귀대장 짝짝이양말 눈곱`.split(' '),hard:`에펠탑 자유의여신상 만리장성 블랙홀 화석 현미경 망원경 나침반 모래시계 낙하산 열기구 스노보드 서핑 양궁 펜싱 태권도 마라톤 줄다리기 숨바꼭질 가위바위보 소풍 생일파티 졸업식 결혼식 이사 출근길 다이어트 감기 재채기 딸꾹질 하품 악몽 첫눈 소나기 일식 지진 태풍 메아리 그림자 거짓말 비밀 짝사랑 질투 행운 시간여행 무인도 보물지도 마술 허수아비 미라 뱀파이어 좀비 드래곤 유니콘 인공지능 와이파이 비밀번호 셀카 택배 영수증 주차장 편의점 노래방 찜질방 지하철 환승 월요병 불면증 아재개그 흑역사 이불킥 갑분싸 현타 혼밥 먹방 꼰대 읽씹 텅장 칼퇴 단톡방 금사빠 다이어트실패 월급날 지각대장 귀차니즘`.split(' ')};
-const LV={easy:'쉬움',normal:'중간',hard:'어려움'},ML={normal:'일반',liar:'라이어',custom:'커스텀'};
-const RE=['아깝다!','거의 다 왔어','오~ 비슷해','답답해!','완전 아냐','ㅋㅋㅋ'],LT=30000;
+const CATS={
+animal:{n:'동물',easy:'고양이|강아지|토끼|물고기|거북이|펭귄|기린|코끼리|뱀|나비|돼지|오리|닭|소|양|곰|쥐|개미',normal:'사자|호랑이|문어|고래|상어|돌고래|원숭이|판다|캥거루|낙타|부엉이|개구리|달팽이|거미|꿀벌|악어|하마|얼룩말|앵무새|고슴도치|공룡|박쥐|오징어|게|해파리|다람쥐',hard:'카멜레온|나무늘보|미어캣|오리너구리|두더지|너구리|스컹크|코뿔소|플라밍고|해마|불가사리|가오리|딱따구리|대머리독수리|공작새'},
+food:{n:'음식',easy:'사과|바나나|수박|포도|딸기|당근|버섯|피자|햄버거|도넛|아이스크림|케이크|달걀|사탕|빵|우유',normal:'파인애플|옥수수|떡볶이|김밥|라면|초밥|핫도그|팝콘|샌드위치|치킨|감자튀김|붕어빵|호떡|짜장면|삼겹살|만두|솜사탕',hard:'비빔밥|탕후루|마라탕|치맥|떡국|송편|김치찌개|컵라면|에그타르트|크루아상|닭꼬치|달고나'},
+thing:{n:'사물',easy:'우산|안경|시계|가위|연필|책|의자|침대|컵|숟가락|칫솔|풍선|공|모자|양말|장갑|신발|가방|열쇠|전구|촛불|텔레비전|휴대폰|창문',normal:'냉장고|선풍기|컴퓨터|카메라|헤드폰|기타|피아노|드럼|거울|망치|사다리|선물|왕관|반지|운동화|넥타이|리모컨|이어폰|지갑|손전등|저금통',hard:'현미경|망원경|나침반|모래시계|낙하산|청소기|전자레인지|체온계|돋보기|키보드|보조배터리|와이파이'},
+place:{n:'탈것·장소',easy:'자동차|버스|기차|비행기|배|자전거|집|학교|병원',normal:'잠수함|헬리콥터|로켓|소방차|오토바이|등대|텐트|놀이터|엘리베이터|신호등|회전목마|롤러코스터|눈썰매',hard:'에펠탑|자유의여신상|만리장성|피라미드|주차장|편의점|노래방|찜질방|지하철|무인도|열기구'},
+nature:{n:'자연·날씨',easy:'꽃|나무|해|달|별|구름|무지개|비|눈사람|산|바다',normal:'화산|해바라기|선인장|번개|폭포|사막|태풍|섬|파도',hard:'블랙홀|일식|지진|메아리|그림자|첫눈|소나기|오로라|은하수'},
+people:{n:'사람·캐릭터',easy:'아기|경찰|의사|요리사|공주',normal:'소방관|우주비행사|산타|해적|마법사|인어|유령|로봇|외계인|닌자',hard:'미라|뱀파이어|좀비|허수아비|마술사|꼰대|지각대장|드래곤|유니콘'},
+action:{n:'행동·상황',easy:'잠자기|달리기|수영|울기|웃기|노래|양치',normal:'축구|낚시|줄넘기|그네|미끄럼틀|줄다리기|숨바꼭질|가위바위보|태권도|양궁|서핑|스노보드|소풍',hard:'생일파티|졸업식|결혼식|이사|출근길|다이어트|재채기|딸꾹질|하품|악몽|짝사랑|질투|시간여행|셀카|택배|월요병|불면증|혼밥|먹방|읽씹|칼퇴|이불킥|흑역사|아재개그|갑분싸|현타'},
+funny:{n:'웃긴 단어',easy:'방귀|똥|코딱지|대머리|콧물|엉덩이|배꼽|뽀뽀|콧수염|트림|팬티',normal:'똥침|뱃살|발냄새|코골이|잠꼬대|흰머리|고양이세수|뽀글머리|엉덩이춤|방귀대장|짝짝이양말|눈곱',hard:'다이어트실패|텅장|귀차니즘|금사빠|단톡방|월급날'},
+idiom:{n:'관용어',easy:'발이 넓다|손이 크다|눈이 높다|귀가 얇다|입이 짧다|간이 크다|배가 아프다|코가 높다|얼굴이 두껍다|손이 맵다',normal:'발 벗고 나서다|눈에 불을 켜다|귀가 따갑다|머리를 맞대다|손에 땀을 쥐다|입에 침이 마르다|코가 납작해지다|등을 돌리다|바가지를 쓰다|미역국을 먹다|국수를 먹다|파리를 날리다',hard:'시치미를 떼다|오지랖이 넓다|김칫국을 마시다|엎질러진 물|산통을 깨다|꼬리를 내리다|비행기를 태우다|깨가 쏟아지다|손을 씻다|발목을 잡다|바람을 맞다|한 우물을 파다'},
+proverb:{n:'속담',easy:'누워서 떡 먹기|그림의 떡|식은 죽 먹기|하늘의 별 따기|꿩 먹고 알 먹고|금강산도 식후경|티끌 모아 태산|우물 안 개구리|호랑이도 제 말 하면 온다|원숭이도 나무에서 떨어진다',normal:'고래 싸움에 새우 등 터진다|소 잃고 외양간 고친다|닭 쫓던 개 지붕 쳐다본다|개구리 올챙이 적 생각 못 한다|발 없는 말이 천 리 간다|낮말은 새가 듣고 밤말은 쥐가 듣는다|고양이 목에 방울 달기|등잔 밑이 어둡다|돌다리도 두들겨 보고 건너라|바늘 도둑이 소 도둑 된다|세 살 버릇 여든까지 간다|못 먹는 감 찔러나 본다',hard:'빛 좋은 개살구|가는 말이 고와야 오는 말이 곱다|사공이 많으면 배가 산으로 간다|백지장도 맞들면 낫다|공든 탑이 무너지랴|벼는 익을수록 고개를 숙인다|서당 개 삼 년이면 풍월을 읊는다|오르지 못할 나무는 쳐다보지도 마라|콩 심은 데 콩 나고 팥 심은 데 팥 난다|아니 땐 굴뚝에 연기 날까|열 번 찍어 안 넘어가는 나무 없다|미꾸라지 한 마리가 온 웅덩이를 흐린다'}};
+for(const c of Object.values(CATS))for(const d of ['easy','normal','hard'])c[d]=c[d].split('|');
+const WCAT={};for(const [k,c] of Object.entries(CATS))for(const d of ['easy','normal','hard'])for(const w of c[d])WCAT[w]=k;
+const catPool=(C,L)=>C.filter(k=>CATS[k]).flatMap(k=>L==='all'?[...CATS[k].easy,...CATS[k].normal,...CATS[k].hard]:CATS[k][L]||[]);
+const catLabel=C=>!C||!C.length||C.length===Object.keys(CATS).length?'전체':C.length<=2?C.map(k=>CATS[k]?CATS[k].n:'').join('·'):`${CATS[C[0]]?CATS[C[0]].n:''} 외 ${C.length-1}`;
+const LV={easy:'쉬움',normal:'중간',hard:'어려움',all:'섞기'},ML={normal:'일반',liar:'라이어',custom:'커스텀'};
+const RE=['아깝다!','거의 다 왔어','오~ 비슷해','답답해!','완전 아냐','ㅋㅋㅋ','바보','능지'],LT=30000;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const parseWords=v=>[...new Set(String(v||'').split(/[,\n，、]+/).map(w=>txt(w,12)).filter(Boolean))].slice(0,200);
+const parseWords=v=>[...new Set(String(v||'').split(/[,\n，、]+/).map(w=>txt(w,20)).filter(Boolean))].slice(0,200);
 const INK=['#1b1d3a','#ff4d4d','#ff9f1c','#ffd23f','#22b862','#2f6bff','#8a4dff','#8b5a2b','#ffffff'];
 const SZ=[3,8,16];
 const PC=['#ff5d5d','#ff9f1c','#17a864','#2f6bff','#8a4dff','#e8449a','#0fa5a5','#8b5a2b'];
 const fnv=s=>{let h=0x811c9dc5;for(const ch of s){h^=ch.codePointAt(0);h=Math.imul(h,0x01000193)>>>0}return h.toString(16)};
-const norm=s=>String(s).normalize('NFC').replace(/\s+/g,'').toLowerCase();
+const norm=s=>String(s).normalize('NFC').replace(/[\s.,!?~'"“”‘’·…\-]+/g,'').toLowerCase();
 const cl=(v,a,b)=>Math.max(a,Math.min(b,v|0));
 const txt=(s,n)=>String(s==null?'':s).replace(/[\u0000-\u001f]/g,'').trim().slice(0,n);
 try{$('#nm').value=localStorage.getItem('cm-name')||''}catch{}
@@ -202,7 +221,7 @@ async function startLobby(){
   lobby=T.joinRoom(cfg(),'lobby');lobbyAt=Date.now();aInfo=lobby.makeAction('info');
   aInfo.onMessage((d,{peerId})=>{if(!d||typeof d!=='object')return;const n=d.slot|0;if(n<1||n>SLOTS)return;
     if(d.closed){const o=infos.get(n);if(o&&o.from===peerId){infos.delete(n);renderRooms()}return}
-    const i={host:txt(d.host,10),n:cl(d.n,0,99),ph:txt(d.ph,8),L:LV[d.L]?d.L:'',M:ML[d.M]?d.M:'normal',rn:txt(d.rn,40),c:+d.c||0,from:peerId,seen:Date.now()};
+    const i={host:txt(d.host,10),n:cl(d.n,0,99),ph:txt(d.ph,8),L:LV[d.L]?d.L:'',M:ML[d.M]?d.M:'normal',C:Array.isArray(d.C)?d.C.filter(k=>CATS[k]):[],rn:txt(d.rn,40),c:+d.c||0,from:peerId,seen:Date.now()};
     if(!/^g-[1-8]-[a-z0-9]{4,16}$/.test(i.rn))return;
     if(mode==='host'&&n===slot&&i.rn!==rn&&(i.c<created||(i.c===created&&i.rn<rn)))bye(`방금 다른 사람도 ${n}번 방을 열었어요. 먼저 연 쪽이 남았으니 다른 방을 골라 주세요`);
     const o=infos.get(n);if(o&&o.rn!==i.rn&&o.c<i.c&&Date.now()-o.seen<9000)return;
@@ -216,7 +235,7 @@ setInterval(()=>{const now=Date.now();for(const [n,i] of infos)if(now-i.seen>900
 function renderRooms(){
   if(mode)return;let h='';const ready=lobby&&$('#rstat').textContent==='실시간'&&Date.now()-lobbyAt>1200;
   for(let n=1;n<=SLOTS;n++){const i=infos.get(n);let cls='',stx,sub,act='',dis='';
-    if(i){const full=i.n>=MAX;cls=full?'busy full':'busy';stx=full?'가득 찼어요':`${i.n} / ${MAX}명`;sub=`${i.host||'누군가'}님의 방 · ${i.ph==='lobby'?'대기 중':i.ph==='end'?'게임 끝':'게임 중'} · ${ML[i.M]}${i.M!=='custom'&&i.L?' · '+LV[i.L]:''}`;act='join';if(full)dis='disabled'}
+    if(i){const full=i.n>=MAX;cls=full?'busy full':'busy';stx=full?'가득 찼어요':`${i.n} / ${MAX}명`;sub=`${i.host||'누군가'}님의 방 · ${i.ph==='lobby'?'대기 중':i.ph==='end'?'게임 끝':'게임 중'} · ${ML[i.M]}${i.M!=='custom'?` · ${catLabel(i.C)}${i.L?' · '+LV[i.L]:''}`:''}`;act='join';if(full)dis='disabled'}
     else if(ready){stx='빈 방';sub='눌러서 방 열기';act='make'}
     else{stx='확인 중…';sub='잠시만요';dis='disabled'}
     if(wantJoin===n){sub='들어가는 중…';dis='disabled'}
@@ -229,11 +248,17 @@ $('#rooms').addEventListener('click',e=>{const b=e.target.closest('button[data-n
   if(b.dataset.act==='make'){mkSlot=n;$('#mkT').textContent=`${n}번 방 만들기`;mkUI();$('#mk').hidden=false;$('#mk .modes button.on').focus()}else if(b.dataset.act==='join')joinRoomN(n)});
 let mkSlot=0;
 let mkMode='normal';
-const MD={normal:'한 명이 그리고 나머지가 맞혀요. 단어 난이도를 골라 주세요.',liar:'한 명은 뜬금없는 다른 단어를 받는 라이어예요. 본인도 자기가 라이어인지 몰라요! 30초 동안 다 같이 각자 그림을 그리고(서로의 그림이 실시간으로 보여요) 투표로 라이어를 찾아요. 3명 이상. 단어 난이도를 골라 주세요.',custom:'우리끼리만 아는 단어로 해요. 여기 적은 단어와 친구들이 대기실에서 몰래 넣은 단어가 섞여요. 5개 이상이면 시작할 수 있어요.'};
-function mkUI(){for(const b of document.querySelectorAll('#mk [data-m]'))b.classList.toggle('on',b.dataset.m===mkMode);$('#mkD').textContent=MD[mkMode];$('#mkL').hidden=mkMode==='custom';$('#mkC').hidden=mkMode!=='custom'}
+const MD={normal:'한 명이 그리고 나머지가 맞혀요. 단어 카테고리와 난이도를 골라 주세요.',liar:'한 명은 뜬금없는 다른 단어를 받는 라이어예요. 본인도 자기가 라이어인지 몰라요! 30초 동안 다 같이 각자 그림을 그리고(서로의 그림이 실시간으로 보여요) 투표로 라이어를 찾아요. 3명 이상. 단어 카테고리와 난이도를 골라 주세요.',custom:'우리끼리만 아는 단어로 해요. 여기 적은 단어와 친구들이 대기실에서 몰래 넣은 단어가 섞여요. 5개 이상이면 시작할 수 있어요.'};
+let mkCats=Object.keys(CATS).filter(k=>k!=='idiom'&&k!=='proverb'),mkDiff='normal';
+function mkCount(){const n=catPool(mkCats,mkDiff).length;$('#mkN').textContent=mkCats.length?`단어 ${n}개 · ${catLabel(mkCats)} · ${LV[mkDiff]}`+(n<12?' — 단어가 적어서 난이도를 섞어 쓸게요':''):'카테고리를 하나 이상 골라 주세요';$('#mkGo').disabled=!mkCats.length}
+function mkUI(){$('#mkCat').innerHTML=Object.entries(CATS).map(([k,c])=>`<button data-c="${k}" class="${mkCats.includes(k)?'on':''}">${c.n}</button>`).join('');
+  for(const b of document.querySelectorAll('#mk [data-d]'))b.classList.toggle('on',b.dataset.d===mkDiff);mkCount();
+  for(const b of document.querySelectorAll('#mk [data-m]'))b.classList.toggle('on',b.dataset.m===mkMode);$('#mkD').textContent=MD[mkMode];$('#mkL').hidden=mkMode==='custom';$('#mkC').hidden=mkMode!=='custom'}
 $('#mk').addEventListener('click',e=>{const m=e.target.closest('button[data-m]');if(m){mkMode=m.dataset.m;mkUI();return}
+  const cb=e.target.closest('#mkCat button[data-c]');if(cb){const k=cb.dataset.c;mkCats=mkCats.includes(k)?mkCats.filter(x=>x!==k):[...mkCats,k];mkUI();return}
+  const db=e.target.closest('button[data-d]');if(db){mkDiff=db.dataset.d;mkUI();return}
   const b=e.target.closest('button[data-l]');if(!b&&e.target!==$('#mk'))return;$('#mk').hidden=true;
-  if(b&&b.dataset.l&&mkSlot)makeRoom(mkSlot,b.dataset.l==='custom'?'normal':b.dataset.l,mkMode,$('#cw').value)});
+  if(b&&b.dataset.l&&mkSlot)makeRoom(mkSlot,mkDiff,mkMode,$('#cw').value,mkCats)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#mk').hidden=true});
 
 /* ===== 참가 (손님) ===== */
@@ -252,7 +277,7 @@ function joinRoomN(n){const i=infos.get(n);if(!i||!T){msg('방 정보를 아직 
 }
 /* ===== 방 열기 (방장) ===== */
 let HS=null;
-function makeRoom(n,L,M,words){M=ML[M]?M:'normal';
+function makeRoom(n,L,M,words,C){M=ML[M]?M:'normal';C=(Array.isArray(C)?C:[]).filter(k=>CATS[k]);if(!C.length)C=Object.keys(CATS);L=LV[L]?L:'normal';if(catPool(C,L).length<12)L='all';
   if(!lobby||!T){msg('아직 연결 중이에요. 잠시만 기다려 주세요');return}
   if(infos.has(n)){msg(`방금 누가 ${n}번 방을 열었어요. 다른 방을 골라 주세요`);renderRooms();return}
   leaveG();wantJoin=0;slot=n;created=Date.now();rn=`g-${n}-${(Math.random().toString(36).slice(2)+'xxxxxxxx').slice(0,10)}`;
@@ -260,14 +285,14 @@ function makeRoom(n,L,M,words){M=ML[M]?M:'normal';
   aG.onMessage((d,{peerId})=>{if(mode==='host')hostIn(peerId,d)});
   groom.onPeerLeave(({peerId})=>{if(mode==='host'&&HS.P.has(peerId))drop(peerId)});
   mode='host';myId='host';
-  HS={M,CW:M==='custom'?parseWords(words):[],used:new Set(),usedN:new Set(),usedL:new Set(),offered:[],cur:'',inr:[],votes:{},liar:'',ln:'',res:null,sk:{},done:[],ph:'lobby',R:5,T:80,L:LV[L]?L:'normal',lv:LV[L]?L:'normal',rd:0,ix:-1,tid:0,dr:'',ord:[],P:new Map(),h:'',salt:'',len:0,hint:'',word:'',end:0,until:0,last:null,strokes:[],log:[]};
+  HS={M,CW:M==='custom'?parseWords(words):[],used:new Set(),usedN:new Set(),usedL:new Set(),offered:[],cur:'',inr:[],votes:{},liar:'',ln:'',res:null,sk:{},done:[],ph:'lobby',R:5,T:C.some(k=>k==='idiom'||k==='proverb')?100:80,C,L,lv:L,shape:[],wh:[],rd:0,ix:-1,tid:0,dr:'',ord:[],P:new Map(),h:'',salt:'',len:0,hint:'',word:'',end:0,until:0,last:null,strokes:[],log:[]};
   HS.P.set('host',{id:'host',n:myName(),c:0,sc:0,sv:false,at:0});
-  enterGame();sysAll(`${n}번 방을 열었어요 (${ML[M]}${M!=='custom'?' · '+LV[HS.L]:` · 단어 ${HS.CW.length}개`}). 친구들이 방 목록에서 들어올 수 있어요.`);pushState();
+  enterGame();sysAll(`${n}번 방을 열었어요 (${ML[M]}${M!=='custom'?` · ${catLabel(C)} · ${LV[HS.L]}`:` · 단어 ${HS.CW.length}개`}). 친구들이 방 목록에서 들어올 수 있어요.`);pushState();
 }
-const info=()=>({slot,host:HS.P.get('host').n,n:HS.P.size,ph:HS.ph,L:HS.L,M:HS.M,rn,c:created});
+const info=()=>({slot,host:HS.P.get('host').n,n:HS.P.size,ph:HS.ph,L:HS.L,M:HS.M,C:HS.C,rn,c:created});
 function pub(){const now=Date.now(),G=HS,LM=G.M==='liar';
   const left=G.ph==='turn'?(G.h?G.end-now:G.until-now):['reveal','deal','lres'].includes(G.ph)?G.until-now:['ldraw','vote','lguess'].includes(G.ph)?G.end-now:0;
-  return{M:G.M,ph:G.ph,R:G.R,T:G.T,L:G.L,lv:G.h?G.lv:'',rd:G.rd,tid:G.tid,dr:G.dr,slot,drawing:!!G.h,len:G.len,hint:G.hint,
+  return{M:G.M,C:G.C,shape:G.h?G.shape:[],ph:G.ph,R:G.R,T:G.T,L:G.L,lv:G.h?G.lv:'',rd:G.rd,tid:G.tid,dr:G.dr,slot,drawing:!!G.h,len:G.len,hint:G.hint,
     word:LM?((G.ph==='lres'||G.ph==='end')?G.word:''):(G.ph==='turn'?'':G.word),last:G.last,left,cwn:G.CW.length,
     done:LM&&G.ph==='ldraw'?G.done:[],inr:LM?G.inr:[],voted:LM&&G.ph==='vote'?Object.keys(G.votes):[],liar:LM&&(G.ph==='lguess'||G.ph==='lres')?G.liar:'',res:LM&&G.ph==='lres'?G.res:null,
     players:[...G.P.values()].map(p=>({id:p.id,n:p.n,c:p.c,sc:p.sc,sv:p.sv}))}}
@@ -297,8 +322,10 @@ function hostHandle(from,m){const G=HS,now=Date.now(),p=G.P.get(from);if(!p)retu
     if(!LM&&live&&fnv(G.salt+norm(t))===G.h){
       if(!p.sv){p.sv=true;p.at=now;sendTo(from,{t:'solved',text:t});sysAll(`${p.n}님 정답!`,'ok');endTurn()}
       else sendTo(from,{t:'sys',text:'이미 맞혔어요. 정답은 비밀로!',k:'warn'});return}
+    if(!LM&&live&&!isDr&&G.wh.length>=2){const gw=[...new Set(t.split(/\s+/).map(norm).filter(Boolean))],hit=gw.filter(w=>G.wh.includes(fnv(G.salt+w))).length;
+      if(hit>=Math.ceil(G.wh.length/2))sendTo(from,{t:'sys',text:`거의 다 왔어요! ${G.wh.length}어절 중 ${hit}개가 맞아요`,k:'ok'})}
     const e={t:'chat',id:from,n:p.n,c:p.c,text:t};G.log.push(e);G.log=G.log.slice(-40);rel(e);return}
-  case 'pick':if(!LM&&isDr&&G.ph==='turn'&&!G.h&&typeof m.h==='string'){G.h=m.h.slice(0,16);G.salt=txt(m.salt,12);G.len=cl(m.len,1,20);G.lv=G.M==='custom'?'':G.L;
+  case 'pick':if(!LM&&isDr&&G.ph==='turn'&&!G.h&&typeof m.h==='string'){G.h=m.h.slice(0,16);G.salt=txt(m.salt,12);G.len=cl(m.len,1,40);G.lv=G.M==='custom'?'':G.L;G.shape=(Array.isArray(m.shape)?m.shape:[]).slice(0,12).map(v=>cl(v,1,20));G.wh=(Array.isArray(m.wh)?m.wh:[]).slice(0,12).map(x=>String(x).slice(0,16));
     for(const w of G.offered)if(fnv(G.salt+norm(w))===G.h)(G.M==='custom'?G.used:G.usedN).add(w);
     G.end=now+G.T*1000;G.strokes=[];pushState()}return;
   case 'pass':if(!LM&&isDr&&G.ph==='turn'){const w=txt(m.w,20),ok=G.h&&fnv(G.salt+norm(w))===G.h;const {sol}=score();
@@ -325,9 +352,9 @@ function hostHandle(from,m){const G=HS,now=Date.now(),p=G.P.get(from);if(!p)retu
 /* ----- 라이어 모드 진행 (방장) ----- */
 function liarDeal(){const G=HS,ids=[...G.P.keys()];
   if(G.rd>=G.R||ids.length<3){G.ph='end';pushState();sysAll(ids.length<3?'사람이 부족해서 게임을 마쳤어요':'게임이 끝났어요!');return}
-  let pool=WORDS[G.L].filter(w=>!G.usedL.has(w));if(!pool.length){G.usedL.clear();pool=WORDS[G.L]}
+  const LP=catPool(G.C,G.L);let pool=LP.filter(w=>!G.usedL.has(w));if(!pool.length){G.usedL.clear();pool=LP}
   G.word=pool[Math.random()*pool.length|0];G.usedL.add(G.word);G.liar=ids[Math.random()*ids.length|0];G.ln=G.P.get(G.liar).n;
-  const far=Object.keys(WORDS).filter(k=>k!==G.L).flatMap(k=>WORDS[k]).filter(w=>w!==G.word&&!w.includes(G.word)&&!G.word.includes(w));G.fw=far[Math.random()*far.length|0];
+  const wc=WCAT[G.word],isPh=wc==='idiom'||wc==='proverb',far=Object.keys(CATS).filter(k=>k!==wc&&(isPh?(k==='idiom'||k==='proverb'):(k!=='idiom'&&k!=='proverb'))).flatMap(k=>catPool([k],'all')).filter(w=>w!==G.word&&!w.includes(G.word)&&!G.word.includes(w));G.fw=far[Math.random()*far.length|0];
   Object.assign(G,{inr:ids,sk:Object.fromEntries(ids.map(id=>[id,[]])),done:[],votes:{},acc:'',res:null,strokes:[],tid:G.tid+1,ph:'deal',until:Date.now()+6000});
   for(const id of ids)sendTo(id,{t:'card',tid:G.tid,word:id===G.liar?G.fw:G.word});
   sysAll(`${G.rd+1}번째 라운드! 카드를 확인하세요`);pushState()}
@@ -344,7 +371,7 @@ function liarResult(win,how,acc){const G=HS,pts=[];
   G.res={win,how,acc:acc||'',ln:G.ln,word:G.word,fw:G.fw||'',pts};G.ph='lres';G.until=Date.now()+9000;
   sysAll(win==='liar'?`라이어 ${G.ln}님 승리! 제시어는 「${G.word}」, 라이어 단어는 「${G.fw}」`:`시민 승리! 라이어는 ${G.ln}님, 제시어는 「${G.word}」, 라이어 단어는 「${G.fw}」`,win==='liar'?'warn':'ok');pushState()}
 function pickCW(){const G=HS;return shuffle(G.CW.filter(w=>!G.used.has(w))).slice(0,3)}
-function pickN(){const G=HS,all=WORDS[G.L];let pool=all.filter(w=>!G.usedN.has(w)&&!G.offered.includes(w));
+function pickN(){const G=HS,all=catPool(G.C,G.L);let pool=all.filter(w=>!G.usedN.has(w)&&!G.offered.includes(w));
   if(pool.length<3)pool=all.filter(w=>!G.usedN.has(w));
   if(pool.length<3){G.usedN.clear();pool=all.slice();sysAll('단어를 한 바퀴 다 써서 처음부터 다시 섞었어요')}
   return shuffle(pool.slice()).slice(0,3)}
@@ -407,7 +434,7 @@ function onMsg(m){
   case 'sb':case 'sa':case 'undo':case 'clear':{const o=cleanOp(m);if(!o)return;if(m.by){const id=String(m.by);applyOp(boards[id]=boards[id]||[],o);galDirty=true;if(S&&S.ph!=='ldraw')dirty=true}else{applyOp(strokes,o);dirty=true}return}
   case 'chat':case 'sys':showLog(m);return;
   case 'card':myCard={tid:m.tid|0,word:txt(m.word,20)};ovK='';return;
-  case 'choices':if(Array.isArray(m.list)){choiceC={key:(m.tid|0)+'c',list:m.list.slice(0,3).map(w=>({w:txt(w,12),lv:''})).filter(c=>c.w)};ovK='';tick()}return;
+  case 'choices':if(Array.isArray(m.list)){choiceC={key:(m.tid|0)+'c',list:m.list.slice(0,3).map(w=>({w:txt(w,40),lv:''})).filter(c=>c.w)};ovK='';tick()}return;
   case 'react':{const k=cl(m.k,0,RE.length-1),q=txt(m.q,40),n=txt(m.n,10);bubble(RE[k],q);addLine({sys:true,text:`출제자 ${n}: ${q?`「${q}」 → `:''}${RE[k]}`});return}
   case 'solved':solvedText=txt(m.text,40);addLine({sys:true,text:`정답! 「${solvedText}」`,k:'ok'});tick();return;
   }
@@ -485,12 +512,10 @@ $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!/INPUT|SELECT/.test(document.activeElement.tagName)){e.preventDefault();undo()}});
 
 /* ===== 출제자 ===== */
-function choices(tid){if(S&&S.M!=='liar')return choiceC.key===tid+'c'?choiceC.list:[];const L=S&&WORDS[S.L]?S.L:'normal',key=tid+L;
-  if(choiceC.key!==key){const a=[...WORDS[L]],l=[];while(l.length<3)l.push({w:a.splice(Math.random()*a.length|0,1)[0],lv:L});choiceC={key,list:l}}
-  return choiceC.list}
+function choices(tid){return choiceC.key===tid+'c'?choiceC.list:[]}
 function pick(w,lv){if(!S||S.ph!=='turn'||S.dr!==myId||S.drawing||myWord)return;
   myWord=w;const salt=Math.random().toString(36).slice(2,8);strokes=[];dirty=true;practice=false;
-  send({t:'pick',h:fnv(salt+norm(w)),salt,len:[...w].length,lv})}
+  const ws=w.split(/\s+/).filter(Boolean);send({t:'pick',h:fnv(salt+norm(w)),salt,len:[...norm(w)].length,shape:ws.map(x=>[...x].length),wh:ws.length>1?ws.map(x=>fnv(salt+norm(x))):[],lv})}
 
 /* ===== 채팅 보내기 ===== */
 $('#gf').addEventListener('submit',e=>{e.preventDefault();const inp=$('#gi'),t=txt(inp.value,40);if(!t||!mode)return;inp.value='';
@@ -528,7 +553,8 @@ function tick(){
     if(!G.drawing)word=G.dr===myId?'그릴 단어를 골라 주세요':`${pname(G.dr)}님이 단어를 고르는 중`;
     else if(G.dr===myId)word=`제시어: ${myWord}${G.lv?' ('+LV[G.lv]+')':''}`;
     else if(solvedText)word=`정답! 「${solvedText}」 — 다른 친구를 기다리는 중`;
-    else{const c=Array(cl(G.len,1,20)).fill('○');if(G.hint)c[0]=G.hint;word=`${c.join(' ')}  (${G.len}글자${G.lv?' · '+LV[G.lv]:''})`}}
+    else{const sh=Array.isArray(G.shape)&&G.shape.length>1?G.shape:null;let disp;if(sh){disp=sh.map(n=>'○'.repeat(n)).join(' ');if(G.hint)disp=G.hint+disp.slice(1)}else{const c=Array(cl(G.len,1,40)).fill('○');if(G.hint)c[0]=G.hint;disp=c.join(' ')}
+      word=`${disp}  (${sh?sh.length+'어절 · ':''}${G.len}글자${G.lv?' · '+LV[G.lv]:''})`}}
   else if(G.ph==='reveal'){rd=`${G.rd+1} / ${G.R} 바퀴`;showT=true;word=G.word?`정답: ${G.word}`:(G.last&&G.last.skip?'이번 차례는 건너뛰어요':'정답 공개 중…')}
   else word='게임 끝!';
   $('#word').textContent=word;$('#rd').textContent=rd;$('#timer').textContent=showT?sec:'–';
@@ -547,10 +573,10 @@ function tick(){
 setInterval(tick,200);
 function overlay(){const G=S,ov=$('#ov');let k='none',h='',low=false;const host=mode==='host',LM=G.M==='liar';
   const card=myCard&&myCard.tid===G.tid?myCard:null;
-  if(G.ph==='lobby'){k=`l|${host}|${G.M}|${G.T}|${G.L}`;
-    const intro=LM?`<p><b>라이어 모드</b> · 단어 난이도 <b>${LV[G.L]}</b> · 5라운드</p><p>매 라운드 한 명은 뜬금없는 다른 단어를 받은 라이어예요. 본인도 몰라요! 30초 동안 다 같이 각자 그림을 그리고, 서로의 그림은 실시간으로 보여요. 그다음 투표로 라이어를 찾아요.</p>`
+  if(G.ph==='lobby'){k=`l|${host}|${G.M}|${G.T}|${G.L}|${(G.C||[]).join()}`;
+    const intro=LM?`<p><b>라이어 모드</b> · ${catLabel(G.C)} · <b>${LV[G.L]}</b> · 5라운드</p><p>매 라운드 한 명은 뜬금없는 다른 단어를 받은 라이어예요. 본인도 몰라요! 30초 동안 다 같이 각자 그림을 그리고, 서로의 그림은 실시간으로 보여요. 그다음 투표로 라이어를 찾아요.</p>`
       :G.M==='custom'?`<p><b>커스텀 단어장</b> · 모인 단어 <b id="cwn">${G.cwn|0}</b>개 · 5바퀴</p><p>누가 어떤 단어를 넣었는지는 비밀이에요.</p><form class="cwf" id="cwf"><input id="cwi" maxlength="80" placeholder="단어 몰래 넣기 (쉼표로 여러 개)" autocomplete="off"><button>넣기</button></form>`
-      :`<p>단어 난이도 <b>${LV[G.L]||'중간'}</b> · 모두가 한 번씩 그리는 걸 <b>5바퀴</b> 돌면 최종 우승자가 정해져요.</p>`;
+      :`<p>${catLabel(G.C)} · 난이도 <b>${LV[G.L]||'중간'}</b> · 모두가 한 번씩 그리는 걸 <b>5바퀴</b> 돌면 최종 우승자가 정해져요.</p>${(G.C||[]).some(k=>k==='idiom'||k==='proverb')?'<p class="mkd">속담·관용어는 띄어쓰기를 무시하고 채점해요. 어절 절반 이상 맞히면 "거의 다 왔어요"가 떠요.</p>':''}`;
     const need=LM?'3명 이상 모이면 시작할 수 있어요':G.M==='custom'?'2명 이상, 단어 5개 이상이면 시작할 수 있어요':'2명 이상 모이면 시작할 수 있어요';
     h=`<div class="card"><h2>친구를 기다리는 중</h2><p>친구들은 방 목록에서 <b>${G.slot}번 방</b>을 누르면 들어와요 · <b id="lbn">${G.players.length}</b> / ${MAX}명</p>${intro}
     ${host?`${LM?'':`<div class="set"><label>제한 시간<select id="sT">${[60,80,100,120].map(v=>`<option value="${v}" ${v===G.T?'selected':''}>${v}초</option>`).join('')}</select></label></div>`}<button class="go" data-a="start" disabled>게임 시작</button><p class="mkd">${need}</p>`
