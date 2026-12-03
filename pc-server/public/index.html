@@ -224,7 +224,7 @@ $('#rooms').addEventListener('click',e=>{const b=e.target.closest('button[data-n
   if(b.dataset.act==='make'){mkSlot=n;$('#mkT').textContent=`${n}번 방 만들기`;mkUI();$('#mk').hidden=false;$('#mk .modes button.on').focus()}else if(b.dataset.act==='join')joinRoomN(n)});
 let mkSlot=0;
 let mkMode='normal';
-const MD={normal:'한 명이 그리고 나머지가 맞혀요. 단어 난이도를 골라 주세요.',liar:'한 명만 제시어를 모르는 라이어예요. 돌아가며 15초씩 그림을 보태고 투표로 라이어를 찾아요. 3명 이상. 단어 난이도를 골라 주세요.',custom:'우리끼리만 아는 단어로 해요. 여기 적은 단어와 친구들이 대기실에서 몰래 넣은 단어가 섞여요. 5개 이상이면 시작할 수 있어요.'};
+const MD={normal:'한 명이 그리고 나머지가 맞혀요. 단어 난이도를 골라 주세요.',liar:'한 명은 뜬금없는 다른 단어를 받는 라이어예요. 본인도 자기가 라이어인지 몰라요! 돌아가며 15초씩 그림을 보태고 투표로 라이어를 찾아요. 3명 이상. 단어 난이도를 골라 주세요.',custom:'우리끼리만 아는 단어로 해요. 여기 적은 단어와 친구들이 대기실에서 몰래 넣은 단어가 섞여요. 5개 이상이면 시작할 수 있어요.'};
 function mkUI(){for(const b of document.querySelectorAll('#mk [data-m]'))b.classList.toggle('on',b.dataset.m===mkMode);$('#mkD').textContent=MD[mkMode];$('#mkL').hidden=mkMode==='custom';$('#mkC').hidden=mkMode!=='custom'}
 $('#mk').addEventListener('click',e=>{const m=e.target.closest('button[data-m]');if(m){mkMode=m.dataset.m;mkUI();return}
   const b=e.target.closest('button[data-l]');if(!b&&e.target!==$('#mk'))return;$('#mk').hidden=true;
@@ -286,7 +286,7 @@ function hostHandle(from,m){const G=HS,now=Date.now(),p=G.P.get(from);if(!p)retu
   const live=G.ph==='turn'&&!!G.h,isDr=from===G.dr,LM=G.M==='liar';
   switch(m.t){
   case 'chat':{const t=txt(m.text,40);if(!t)return;
-    if(LM&&G.word&&['deal','ldraw','vote','lguess'].includes(G.ph)&&from!==G.liar&&norm(t).includes(norm(G.word))){sendTo(from,{t:'sys',text:'제시어는 채팅에 쓸 수 없어요',k:'warn'});return}
+    if(LM&&G.word&&['deal','ldraw','vote','lguess'].includes(G.ph)&&norm(t).includes(norm(from===G.liar?(G.fw||'\u0000'):G.word))){sendTo(from,{t:'sys',text:'제시어는 채팅에 쓸 수 없어요',k:'warn'});return}
     if(!LM&&G.ph==='turn'&&isDr){sendTo(from,{t:'sys',text:'출제자는 채팅할 수 없어요',k:'warn'});return}
     if(!LM&&live&&fnv(G.salt+norm(t))===G.h){
       if(!p.sv){p.sv=true;p.at=now;sendTo(from,{t:'solved',text:t});sysAll(`${p.n}님 정답!`,'ok');endTurn()}
@@ -320,8 +320,9 @@ function liarDeal(){const G=HS,ids=[...G.P.keys()];
   if(G.rd>=G.R||ids.length<3){G.ph='end';G.cur='';pushState();sysAll(ids.length<3?'사람이 부족해서 게임을 마쳤어요':'게임이 끝났어요!');return}
   let pool=WORDS[G.L].filter(w=>!G.usedL.has(w));if(!pool.length){G.usedL.clear();pool=WORDS[G.L]}
   G.word=pool[Math.random()*pool.length|0];G.usedL.add(G.word);G.liar=ids[Math.random()*ids.length|0];G.ln=G.P.get(G.liar).n;
+  const far=Object.keys(WORDS).filter(k=>k!==G.L).flatMap(k=>WORDS[k]).filter(w=>w!==G.word&&!w.includes(G.word)&&!G.word.includes(w));G.fw=far[Math.random()*far.length|0];
   Object.assign(G,{inr:ids,order:shuffle(ids.slice()),laps:ids.length<=4?2:1,lap:0,oi:0,cur:'',votes:{},acc:'',res:null,strokes:[],tid:G.tid+1,ph:'deal',until:Date.now()+6000});
-  for(const id of ids)sendTo(id,id===G.liar?{t:'card',tid:G.tid,liar:true}:{t:'card',tid:G.tid,word:G.word});
+  for(const id of ids)sendTo(id,{t:'card',tid:G.tid,word:id===G.liar?G.fw:G.word});
   sysAll(`${G.rd+1}번째 라운드! 카드를 확인하세요`);pushState()}
 function liarNext(){const G=HS;
   for(;;){if(G.oi>=G.order.length){G.oi=0;G.lap++}
@@ -335,8 +336,8 @@ function liarTally(){const G=HS,cnt={};for(const v of Object.values(G.votes))cnt
 function liarResult(win,how,acc){const G=HS,pts=[];
   if(how!=='left'){if(win==='liar'){const v=how==='guess'?3:5,q=G.P.get(G.liar);if(q){q.sc+=v;pts.push([G.liar,v])}}
     else for(const id of G.inr){if(id===G.liar)continue;const q=G.P.get(id);if(!q)continue;const v=2+(G.votes[id]===G.liar?1:0);q.sc+=v;pts.push([id,v])}}
-  G.res={win,how,acc:acc||'',ln:G.ln,word:G.word,pts};G.ph='lres';G.cur='';G.until=Date.now()+9000;
-  sysAll(win==='liar'?`라이어 ${G.ln}님 승리! 제시어는 「${G.word}」`:`시민 승리! 라이어는 ${G.ln}님, 제시어는 「${G.word}」`,win==='liar'?'warn':'ok');pushState()}
+  G.res={win,how,acc:acc||'',ln:G.ln,word:G.word,fw:G.fw||'',pts};G.ph='lres';G.cur='';G.until=Date.now()+9000;
+  sysAll(win==='liar'?`라이어 ${G.ln}님 승리! 제시어는 「${G.word}」, 라이어 단어는 「${G.fw}」`:`시민 승리! 라이어는 ${G.ln}님, 제시어는 「${G.word}」, 라이어 단어는 「${G.fw}」`,win==='liar'?'warn':'ok');pushState()}
 function pickCW(){const G=HS;return shuffle(G.CW.filter(w=>!G.used.has(w))).slice(0,3)}
 function pickN(){const G=HS,all=WORDS[G.L];let pool=all.filter(w=>!G.usedN.has(w)&&!G.offered.includes(w));
   if(pool.length<3)pool=all.filter(w=>!G.usedN.has(w));
@@ -400,7 +401,7 @@ function onMsg(m){
   case 'bulk':if(Array.isArray(m.list))for(const k of m.list){const o=cleanOp({t:'sb',id:k.id,c:k.c,w:k.w,x:0,y:0});if(o&&Array.isArray(k.p)){o.p=k.p.slice(0,20000).map((v,i)=>cl(v,0,i%2?H:W));strokes.push(o)}}dirty=true;return;
   case 'sb':case 'sa':case 'undo':case 'clear':{const o=cleanOp(m);if(o){applyOp(strokes,o);dirty=true}return}
   case 'chat':case 'sys':showLog(m);return;
-  case 'card':myCard={tid:m.tid|0,liar:!!m.liar,word:txt(m.word,20)};ovK='';return;
+  case 'card':myCard={tid:m.tid|0,word:txt(m.word,20)};ovK='';return;
   case 'choices':if(Array.isArray(m.list)){choiceC={key:(m.tid|0)+'c',list:m.list.slice(0,3).map(w=>({w:txt(w,12),lv:''})).filter(c=>c.w)};ovK='';tick()}return;
   case 'react':{const k=cl(m.k,0,RE.length-1),q=txt(m.q,40),n=txt(m.n,10);bubble(RE[k],q);addLine({sys:true,text:`출제자 ${n}: ${q?`「${q}」 → `:''}${RE[k]}`});return}
   case 'solved':solvedText=txt(m.text,40);addLine({sys:true,text:`정답! 「${solvedText}」`,k:'ok'});tick();return;
@@ -495,11 +496,11 @@ function tick(){
   if(htmlC.pl!==h){htmlC.pl=h;$('#players').innerHTML=h}
   $('#rcode').textContent=`${G.slot}번 방 · ${ML[G.M]||'일반'} · ${G.players.length}/${MAX}`;
   let word='',rd='';const sec=Math.max(0,Math.ceil((endAt-now)/1000));let showT=false;
-  const card=myCard&&myCard.tid===G.tid?myCard:null,mc=card?(card.liar?'나는 라이어':`내 제시어: ${card.word}`):'구경 중';
+  const card=myCard&&myCard.tid===G.tid?myCard:null,mc=card?`내 제시어: ${card.word}`:'구경 중';
   if(G.ph==='lobby')word='친구를 기다리는 중';
   else if(LM&&G.ph!=='end'){rd=`${G.rd+1} / ${G.R} 라운드`;showT=true;
-    if(G.ph==='deal')word=card?(card.liar?'당신은 라이어!':`제시어: ${card.word}`):'다음 라운드부터 함께해요';
-    else if(G.ph==='ldraw')word=`${G.cur===myId?(card&&card.liar?'내 차례! 아는 척 그려 보세요':'내 차례! 슬쩍 그려 보세요'):`${pname(G.cur)}님이 그리는 중`} · ${mc}`;
+    if(G.ph==='deal')word=card?`제시어: ${card.word}`:'다음 라운드부터 함께해요';
+    else if(G.ph==='ldraw')word=`${G.cur===myId?'내 차례! 슬쩍 그려 보세요':`${pname(G.cur)}님이 그리는 중`} · ${mc}`;
     else if(G.ph==='vote')word=`누가 라이어일까요? · ${mc}`;
     else if(G.ph==='lguess')word=`라이어 ${pname(G.liar)}님이 제시어를 맞히는 중`;
     else if(G.ph==='lres')word=G.res&&G.res.win==='liar'?'라이어 승리!':'시민 승리!'}
@@ -527,26 +528,25 @@ setInterval(tick,200);
 function overlay(){const G=S,ov=$('#ov');let k='none',h='',low=false;const host=mode==='host',LM=G.M==='liar';
   const card=myCard&&myCard.tid===G.tid?myCard:null;
   if(G.ph==='lobby'){k=`l|${host}|${G.M}|${G.T}|${G.L}`;
-    const intro=LM?`<p><b>라이어 모드</b> · 단어 난이도 <b>${LV[G.L]}</b> · 5라운드</p><p>매 라운드 한 명만 제시어를 모르는 라이어가 돼요. 돌아가며 15초씩 같은 그림에 보태고, 다 그리면 투표로 라이어를 찾아요.</p>`
+    const intro=LM?`<p><b>라이어 모드</b> · 단어 난이도 <b>${LV[G.L]}</b> · 5라운드</p><p>매 라운드 한 명은 뜬금없는 다른 단어를 받은 라이어예요. 본인도 몰라요! 돌아가며 15초씩 같은 그림에 보태고, 다 그리면 투표로 라이어를 찾아요.</p>`
       :G.M==='custom'?`<p><b>커스텀 단어장</b> · 모인 단어 <b id="cwn">${G.cwn|0}</b>개 · 5바퀴</p><p>누가 어떤 단어를 넣었는지는 비밀이에요.</p><form class="cwf" id="cwf"><input id="cwi" maxlength="80" placeholder="단어 몰래 넣기 (쉼표로 여러 개)" autocomplete="off"><button>넣기</button></form>`
       :`<p>단어 난이도 <b>${LV[G.L]||'중간'}</b> · 모두가 한 번씩 그리는 걸 <b>5바퀴</b> 돌면 최종 우승자가 정해져요.</p>`;
     const need=LM?'3명 이상 모이면 시작할 수 있어요':G.M==='custom'?'2명 이상, 단어 5개 이상이면 시작할 수 있어요':'2명 이상 모이면 시작할 수 있어요';
     h=`<div class="card"><h2>친구를 기다리는 중</h2><p>친구들은 방 목록에서 <b>${G.slot}번 방</b>을 누르면 들어와요 · <b id="lbn">${G.players.length}</b> / ${MAX}명</p>${intro}
     ${host?`${LM?'':`<div class="set"><label>제한 시간<select id="sT">${[60,80,100,120].map(v=>`<option value="${v}" ${v===G.T?'selected':''}>${v}초</option>`).join('')}</select></label></div>`}<button class="go" data-a="start" disabled>게임 시작</button><p class="mkd">${need}</p>`
     :`<p>방장 <b>${esc(pname('host'))}</b>님이 시작하면 바로 열려요</p>`}</div>`}
-  else if(LM&&G.ph==='deal'){k=`ld|${G.tid}|${card?card.liar:'x'}`;
-    h=card?(card.liar?`<div class="card lcard"><p>이번 라운드</p><h2>당신은 라이어</h2><p>제시어를 몰라요. 다른 사람 그림을 보고 아는 척 그려 보세요. 들켜도 마지막에 제시어를 맞히면 이겨요.</p></div>`
-      :`<div class="card lcard"><p>제시어</p><h2>${esc(card.word)}</h2><p>이 중 한 명은 제시어를 모르는 라이어예요. 아는 티는 내되, 라이어가 눈치채지 못하게 그려 주세요.</p></div>`)
+  else if(LM&&G.ph==='deal'){k=`ld|${G.tid}|${card?card.word:'x'}`;
+    h=card?`<div class="card lcard"><p>제시어</p><h2>${esc(card.word)}</h2><p>이 중 한 명은 뜬금없는 다른 단어를 받은 라이어예요. 혹시 나일지도? 남들 그림과 내 단어가 너무 다르면 의심해 보세요.</p></div>`
       :`<div class="card"><h2>구경 중</h2><p>이번 라운드가 끝나면 다음 라운드부터 함께해요.</p></div>`}
   else if(LM&&G.ph==='vote'){const can=G.inr.includes(myId),cands=G.players.filter(p=>G.inr.includes(p.id)&&p.id!==myId),tot=G.inr.filter(id=>G.players.some(p=>p.id===id)).length;
     k=`lv|${G.tid}|${myVote}|${G.voted.length}|${cands.length}`;low=true;
     h=`<div class="card"><h2>누가 라이어일까요?</h2>${can?`<div class="vt">${cands.map(p=>`<button data-v="${esc(p.id)}" class="${myVote===p.id?'on':''}">${esc(p.n)}</button>`).join('')}</div>`:'<p>이번 라운드는 구경 중이에요</p>'}<p class="mkd">${G.voted.length} / ${tot}명 투표 완료 · 바꾸기 가능 · 표가 갈리면 라이어 승리</p></div>`}
   else if(LM&&G.ph==='lguess'){const me=G.liar===myId;k=`lg|${G.tid}|${me}`;
-    h=me?`<div class="card"><h2>들켰어요!</h2><p>제시어를 맞히면 그래도 라이어 승리예요. 기회는 한 번.</p><form class="cwf" id="lgf"><input id="lgi" maxlength="20" placeholder="제시어는 뭐였을까요?" autocomplete="off"><button>정답!</button></form></div>`
+    h=me?`<div class="card"><h2>사실 당신이 라이어!</h2><p>받은 「${esc(card?card.word:'?')}」는 가짜였어요. 진짜 제시어를 맞히면 그래도 라이어 승리예요. 기회는 한 번.</p><form class="cwf" id="lgf"><input id="lgi" maxlength="20" placeholder="제시어는 뭐였을까요?" autocomplete="off"><button>정답!</button></form></div>`
       :`<div class="card"><h2>라이어는 ${esc(pname(G.liar))}님!</h2><p>마지막으로 제시어를 맞히는 중이에요. 맞히면 라이어 승리.</p></div>`}
   else if(LM&&G.ph==='lres'&&G.res){const r=G.res;k=`lr|${G.tid}|${JSON.stringify(r)}`;low=true;
-    const how={wrong:`${esc(pname(r.acc))}님을 지목했지만 라이어가 아니었어요`,tie:'표가 갈려서 라이어가 빠져나갔어요',guess:'라이어가 들켰지만 제시어를 맞혔어요',caught:'라이어를 찾았고 제시어도 지켜냈어요',left:'라이어가 나가서 무효 처리됐어요'}[r.how]||'';
-    h=`<div class="card"><p>${r.win==='liar'?'라이어 승리':'시민 승리'}</p><h2>라이어는 ${esc(r.ln||'누군가')}님</h2><p>제시어 <b>${esc(r.word)}</b> · ${how}</p>${r.pts&&r.pts.length?`<ul class="res">${r.pts.map(([c,v])=>`<li><span>${esc(pname(c))}</span><b>+${v|0}</b></li>`).join('')}</ul>`:''}</div>`}
+    const how={wrong:`${esc(pname(r.acc))}님을 지목했지만 라이어가 아니었어요`,tie:'표가 갈려서 라이어가 빠져나갔어요',guess:'라이어가 들켰지만 진짜 제시어를 맞혔어요',caught:'라이어를 찾았고 제시어도 지켜냈어요',left:'라이어가 나가서 무효 처리됐어요'}[r.how]||'';
+    h=`<div class="card"><p>${r.win==='liar'?'라이어 승리':'시민 승리'}</p><h2>라이어는 ${esc(r.ln||'누군가')}님</h2><p>제시어 <b>${esc(r.word)}</b> · 라이어 단어 <b>${esc(r.fw||'?')}</b></p><p>${how}</p>${r.pts&&r.pts.length?`<ul class="res">${r.pts.map(([c,v])=>`<li><span>${esc(pname(c))}</span><b>+${v|0}</b></li>`).join('')}</ul>`:''}</div>`}
   else if(!LM&&G.ph==='turn'&&!G.drawing){const mine=G.dr===myId,cs=choices(G.tid);k=`p|${G.tid}|${mine}|${!!myWord}|${cs.length}`;
     h=mine?(myWord?`<div class="card"><h2>준비 중…</h2></div>`:cs.length?`<div class="card"><h2>그릴 단어를 고르세요</h2><div class="picks">${cs.map((c,i)=>`<button data-i="${i}">${esc(c.w)}</button>`).join('')}</div><p>시간 안에 고르지 않으면 첫 번째 단어로 정해져요</p></div>`:`<div class="card"><h2>단어 받는 중…</h2></div>`)
     :`<div class="card"><h2>${esc(pname(G.dr))}님이 단어를 고르는 중</h2><p>그림이 시작되면 채팅창에 정답을 입력하세요.</p></div>`}
