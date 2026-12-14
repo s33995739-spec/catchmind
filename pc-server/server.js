@@ -18,6 +18,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const server = http.createServer((req, res) => {
   let u = '/';
   try { u = decodeURIComponent((req.url || '/').split('?')[0]); } catch {}
+  if (u.includes('\0')) { res.writeHead(400); return res.end(); } // 잘못된 주소로 서버가 꺼지지 않도록
   if (u === '/') u = '/index.html';
   const f = path.join(PUB, path.normalize(u));
   if (!f.startsWith(PUB)) { res.writeHead(403); return res.end(); }
